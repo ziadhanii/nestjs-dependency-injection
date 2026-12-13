@@ -1,83 +1,49 @@
 # NestJS Dependency Injection
 
-A NestJS and TypeScript example project demonstrating modular dependency injection (`@Module`, `@Injectable`, `imports`, `providers`, `exports`, and constructor injection) across decoupled feature modules.
+A small NestJS project whose only job is to show how modules wire services together with `providers`, `exports`, `imports` and constructor injection. It models a computer built from four modules and exposes one endpoint.
 
-## Overview
+## Stack
 
-The application models a simple computer composed of independent NestJS modules:
+- NestJS 11 on Express
+- TypeScript
+- No database, no auth, no persistence
 
-- **`PowerModule` / `PowerService`** — Provides and exports `PowerService` (`supplyPower(watts: number)`).
-- **`CpuModule` / `CpuService`** — Imports `PowerModule`, injects `PowerService`, and exports `CpuService` (`compute(a, b)` draws 10W and returns `a + b`).
-- **`DiskModule` / `DiskService`** — Imports `PowerModule`, injects `PowerService`, and exports `DiskService` (`getData()` draws 20W and returns `'data!'`).
-- **`ComputerModule` / `ComputerController`** — Root module bootstrapped in `src/main.ts`. Imports `CpuModule` and `DiskModule`, injects `CpuService` and `DiskService`, and exposes `GET /computer` returning `[3, "data!"]`.
-
-## Technologies Used
-
-- **NestJS 11** (`@nestjs/core`, `@nestjs/common`, `@nestjs/cli`)
-- **TypeScript 5** (`typescript`, `ts-node`, `tsconfig-paths`)
-- **Express** (`@nestjs/platform-express`)
-- **RxJS** & **reflect-metadata**
-- **Jest** & **Supertest** (test setup)
-- **ESLint** & **Prettier** (linting and formatting)
-
-## Project Structure
+## Structure
 
 ```text
 src/
-├── main.ts                         # Application entry point (bootstraps ComputerModule)
-├── computer/
-│   ├── computer.module.ts          # Root module importing CpuModule and DiskModule
-│   └── computer.controller.ts      # GET /computer endpoint
-├── cpu/
-│   ├── cpu.module.ts               # Imports PowerModule, exports CpuService
-│   └── cpu.service.ts              # Uses PowerService to compute a + b
-├── disk/
-│   ├── disk.module.ts              # Imports PowerModule, exports DiskService
-│   └── disk.service.ts             # Uses PowerService to return data
-└── power/
-    ├── power.module.ts             # Provides and exports PowerService
-    └── power.service.ts            # Supplies power in watts
+  main.ts                     bootstraps ComputerModule
+  power/                      PowerService (supplyPower(watts))
+  cpu/                        CpuService (compute(a, b)), imports PowerModule
+  disk/                       DiskService (getData()), imports PowerModule
+  computer/                   ComputerModule + ComputerController (GET /computer)
 ```
 
-## Getting Started
+## Design notes
 
-1. **Install dependencies**
+- `PowerModule` provides and exports `PowerService`. It is the only place that service is provided, so both consumers get the same dependency through its module rather than each declaring their own provider.
+- `CpuModule` and `DiskModule` import `PowerModule`, inject `PowerService` into their own services, and export `CpuService` / `DiskService`.
+- `ComputerModule` imports both feature modules and injects the two exported services into `ComputerController`. Nest resolves the whole graph from the root module; nothing is instantiated by hand.
+- `GET /computer` returns `[3, "data!"]`: `cpuService.compute(1, 2)` adds 1 and 2, and `diskService.getData()` returns a fixed string. Each service logs the watts it draws from `PowerService`, so the dependency chain is visible in the console.
 
-   ```bash
-   npm install
-   ```
+## Status
 
-2. **Run the application**
+Complete as a dependency-injection demo: one endpoint, no database, no auth.
 
-   ```bash
-   # Development
-   npm run start
+The only test is the default scaffold `test/app.e2e-spec.ts`, and it imports `src/app.module`, which does not exist here, so `npm run test:e2e` fails. There are no unit tests.
 
-   # Watch mode
-   npm run start:dev
+## Run it
 
-   # Production build & run
-   npm run build
-   npm run start:prod
-   ```
+```bash
+npm install
+npm run start:dev        # or: npm run start
+curl http://localhost:3000/computer
+```
 
-   By default, the server listens on `http://localhost:3000` (or `process.env.PORT`).
+Expected response:
 
-3. **Try the endpoint**
+```json
+[3, "data!"]
+```
 
-   ```bash
-   curl http://localhost:3000/computer
-   ```
-
-   Response:
-
-   ```json
-   [3, "data!"]
-   ```
-
-4. **Lint & Format**
-
-   ```bash
-   npm run lint
-   npm run format
-   ```
+The server listens on `http://localhost:3000` (or `PORT`).
